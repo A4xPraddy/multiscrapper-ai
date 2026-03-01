@@ -22,7 +22,7 @@ import { initAI } from '../geminiService';
 
 // Types
 type Tool = 'web' | 'youtube' | 'pdf';
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:10000';
 
 export default function ScrapperApp() {
   const [activeTool, setActiveTool] = useState<Tool>('web');

@@ -12,6 +12,7 @@ langcodes
 langchain
 langchain-google-genai
 langchain-community
+langchain-classic
 langchain-huggingface
 langchain-groq
 sentence-transformers
@@ -21,3 +22,4 @@ webdriver-manager
 pandas
 openpyxl
 python-multipart
+Pillow
