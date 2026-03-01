@@ -21,3 +21,4 @@ webdriver-manager
 pandas
 openpyxl
 python-multipart
+Pillow
