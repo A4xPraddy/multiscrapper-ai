@@ -1,40 +1,32 @@
-import os
-import time
-from selenium import webdriver
-from selenium.webdriver.chrome.service import Service
-from selenium.webdriver.chrome.options import Options
-from webdriver_manager.chrome import ChromeDriverManager
+import requests
 from bs4 import BeautifulSoup
 
-def get_driver():
-    chrome_options = Options()
-    chrome_options.add_argument("--headless")
-    chrome_options.add_argument("--no-sandbox")
-    chrome_options.add_argument("--disable-dev-shm-usage")
-    service = Service(ChromeDriverManager().install())
-    return webdriver.Chrome(service=service, options=chrome_options)
 
-def scrape_website(url):
+def scrape_website(url: str):
+    """
+    Lightweight HTML scraper that works on Render.
+
+    - Uses requests instead of Selenium/Chrome (no browser needed).
+    - Returns raw HTML and no screenshot (frontend will simply not show one).
+    """
     try:
-        driver = get_driver()
+        headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/123.0 Safari/537.36"
+            )
+        }
+        resp = requests.get(url, headers=headers, timeout=15)
+        resp.raise_for_status()
+        html = resp.text
+        # Screenshot generation is skipped on Render; return None.
+        return html, None
     except Exception as e:
-        print(f"Driver Error: {e}")
-        raise Exception(f"Failed to start Chrome. Make sure Google Chrome is installed on your system. Error: {str(e)}")
-    
-    try:
-        driver.get(url)
-        time.sleep(3)
-        html = driver.page_source
-        
-        # Take screenshot for vision
-        screenshot_path = "page.png"
-        driver.save_screenshot(screenshot_path)
-        
-        return html, screenshot_path
-    finally:
-        driver.quit()
+        raise Exception(f"Failed to fetch {url}: {e}")
 
-def clean_body_content(body_content):
+
+def clean_body_content(body_content: str) -> str:
     soup = BeautifulSoup(body_content, "html.parser")
     for script_or_style in soup(["script", "style"]):
         script_or_style.extract()

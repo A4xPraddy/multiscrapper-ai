@@ -30,10 +30,17 @@ from langchain_classic.chains import RetrievalQA
 from langchain_core.prompts import PromptTemplate
 from langchain_huggingface import HuggingFaceEmbeddings
 
-# Initialize embeddings once at startup to save time on each request
-print("Initializing HuggingFace Embeddings (this may take a moment)...")
-embeddings_model = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
-print("Embeddings loaded.")
+# Lazily initialize embeddings to avoid slow startup on Render
+embeddings_model = None
+
+
+def get_embeddings_model():
+    global embeddings_model
+    if embeddings_model is None:
+        print("Initializing HuggingFace Embeddings (this may take a moment)...")
+        embeddings_model = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+        print("Embeddings loaded.")
+    return embeddings_model
 
 # Global cache for vector store to avoid rebuilding it on every question
 # In production, use Redis or a session-based storage.
@@ -274,8 +281,9 @@ async def ask_question(
             chunks = text_splitter.split_text(text)
             print(f"Split text into {len(chunks)} chunks.")
             
-            # Use the global embeddings model
-            vector_store = FAISS.from_texts(chunks, embeddings_model)
+            # Use the lazily-initialized global embeddings model
+            emb_model = get_embeddings_model()
+            vector_store = FAISS.from_texts(chunks, emb_model)
             vector_store_cache["text_hash"] = text_hash
             vector_store_cache["store"] = vector_store
             print("Vector store created and cached.")
