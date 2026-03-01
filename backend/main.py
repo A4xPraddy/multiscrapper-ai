@@ -22,25 +22,9 @@ import base64
 
 from youtube_transcript_api import YouTubeTranscriptApi
 from PyPDF2 import PdfReader
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_groq import ChatGroq
-from langchain_community.vectorstores import FAISS
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_classic.chains import RetrievalQA
-from langchain_core.prompts import PromptTemplate
-from langchain_huggingface import HuggingFaceEmbeddings
 
-# Lazily initialize embeddings to avoid slow startup on Render
+# Lazily initialized globals to keep startup fast on Render
 embeddings_model = None
-
-
-def get_embeddings_model():
-    global embeddings_model
-    if embeddings_model is None:
-        print("Initializing HuggingFace Embeddings (this may take a moment)...")
-        embeddings_model = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
-        print("Embeddings loaded.")
-    return embeddings_model
 
 # Global cache for vector store to avoid rebuilding it on every question
 # In production, use Redis or a session-based storage.
@@ -74,6 +58,9 @@ class WebRequest(BaseModel):
 valid_model_cache = {}
 
 def get_llm(provider: str, google_api_key: str = None, groq_api_key: str = None):
+    # Heavy langchain imports moved inside to keep module import fast
+    from langchain_google_genai import ChatGoogleGenerativeAI
+    from langchain_groq import ChatGroq
     # Groq handling remains the same
     if provider == "Groq (Llama 3)" and groq_api_key:
         return ChatGroq(model_name="llama-3.3-70b-versatile", groq_api_key=groq_api_key)
@@ -148,6 +135,19 @@ def get_llm(provider: str, google_api_key: str = None, groq_api_key: str = None)
         )
     
     raise HTTPException(status_code=400, detail="No valid API key provided for selected model")
+
+
+def get_embeddings_model():
+    """Lazy-load the HuggingFace embeddings model on first use."""
+    # Import inside function to avoid heavy imports at startup
+    from langchain_huggingface import HuggingFaceEmbeddings
+
+    global embeddings_model
+    if embeddings_model is None:
+        print("Initializing HuggingFace Embeddings (this may take a moment)...")
+        embeddings_model = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+        print("Embeddings loaded.")
+    return embeddings_model
 
 # --- Endpoints ---
 
@@ -266,7 +266,13 @@ async def ask_question(
 ):
     try:
         print(f"Starting Q&A for question: {question[:50]}...")
-        
+
+        # Import heavy langchain components only when this endpoint is hit
+        from langchain_community.vectorstores import FAISS
+        from langchain_text_splitters import RecursiveCharacterTextSplitter
+        from langchain_classic.chains import RetrievalQA
+        from langchain_core.prompts import PromptTemplate
+
         import hashlib
         text_hash = hashlib.md5(text.encode()).hexdigest()
 
